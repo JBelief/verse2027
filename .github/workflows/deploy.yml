@@ -12,16 +12,26 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted, verse-temp]
     timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
     environment:
       name: github-pages
       url: ${{ steps.d.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
+      - name: 사이트 파일 준비
+        run: |
+          rm -rf _site && mkdir _site
+          for f in index.html count.html; do
+            curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/$f" -o "_site/$f"
+          done
+          grep -q "다른 말씀 보기" _site/index.html
+          COPYFILE_DISABLE=1 tar --format ustar -cf "$RUNNER_TEMP/artifact.tar" -C _site .
+      - uses: actions/upload-artifact@v7
         with:
-          persist-credentials: false
-      - run: mkdir _site && cp index.html count.html _site/
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: _site
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
       - id: d
         uses: actions/deploy-pages@v5
